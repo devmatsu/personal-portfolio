@@ -517,6 +517,12 @@ test.describe('command palette', () => {
     await page.keyboard.press('Escape');
     await page.keyboard.press('ControlOrMeta+K');
     await expect(palette).toHaveAttribute('open', '');
+
+    // Ctrl/Cmd+K is not something anyone types, so it opens search even from a text field.
+    await page.goto('/widgets/wheel');
+    await page.locator('#wheel-option').focus();
+    await page.keyboard.press('ControlOrMeta+K');
+    await expect(palette).toHaveAttribute('open', '');
   });
 });
 
