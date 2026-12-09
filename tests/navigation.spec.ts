@@ -236,6 +236,22 @@ test.describe('mobile menu', () => {
     await expect(page.getByRole('button', { name: 'Menu' })).toHaveAttribute('aria-expanded', 'false');
   });
 
+  test('closes when search opens over it', async ({ page }) => {
+    await page.goto('/widgets');
+    const menu = page.getByRole('button', { name: 'Menu' });
+    await menu.click();
+    await page.getByRole('button', { name: 'Search', exact: true }).click();
+    await expect(page.locator('dialog[data-palette]')).toHaveAttribute('open', '');
+    await expect(menu).toHaveAttribute('aria-expanded', 'false');
+
+    await page.keyboard.press('Escape');
+    await menu.click();
+    await expect(menu).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('ControlOrMeta+K');
+    await expect(page.locator('dialog[data-palette]')).toHaveAttribute('open', '');
+    await expect(menu).toHaveAttribute('aria-expanded', 'false');
+  });
+
   test('starts collapsed even when the scripts are slow, so the page never jumps up after first paint', async ({ page }) => {
     let release!: () => void;
     const scriptsHeld = new Promise<void>((resolve) => { release = resolve; });

@@ -90,6 +90,8 @@ const currentFor = (base: string) => (path === base ? 'page' : path.startsWith(`
       setOpen(false);
       toggle.focus();
     });
+    // Search opens over the page: fold the menu away rather than leave it open behind the palette.
+    window.addEventListener('palette:open', () => setOpen(false));
   }
 
   // On the homepage the logo scrolls back to the top instead of reloading the page (which jumps).

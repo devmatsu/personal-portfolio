@@ -131,9 +131,11 @@ const entries = [
   });
   dialog?.addEventListener('click', (event) => { if (event.target === dialog) close(); });
   dialog?.addEventListener('close', () => previousFocus?.focus());
+  // Through the event, like the header button, so everything listening (the mobile menu) sees every opening.
+  const requestOpen = () => window.dispatchEvent(new CustomEvent('palette:open'));
   document.addEventListener('keydown', (event) => {
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); open(); }
-    else if (event.key === '/' && !event.metaKey && !event.ctrlKey && !(event.target instanceof HTMLInputElement) && !(event.target instanceof HTMLTextAreaElement) && !(event.target instanceof HTMLElement && event.target.isContentEditable)) { event.preventDefault(); open(); }
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); requestOpen(); }
+    else if (event.key === '/' && !event.metaKey && !event.ctrlKey && !(event.target instanceof HTMLInputElement) && !(event.target instanceof HTMLTextAreaElement) && !(event.target instanceof HTMLElement && event.target.isContentEditable)) { event.preventDefault(); requestOpen(); }
     else if (event.key === 'Escape' && dialog?.open) close();
   });
   window.addEventListener('palette:open', open as EventListener);
