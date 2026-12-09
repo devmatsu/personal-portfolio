@@ -2,7 +2,7 @@
 // brings its own markup from dev.to.
 import { expect, test } from '@playwright/test';
 
-test('every post page has one h1, no empty links and focusable code blocks', async ({ page }) => {
+test('every post page has one h1, no empty links, focusable code blocks and a new-tab hint', async ({ page }) => {
   await page.goto('/writing');
   const posts = [...new Set(await page.locator('main a[href^="/writing/"]').evaluateAll((links) => links.map((link) => link.getAttribute('href')!)))];
   expect(posts.length).toBeGreaterThan(0);
@@ -20,5 +20,6 @@ test('every post page has one h1, no empty links and focusable code blocks', asy
       return document.activeElement !== block;
     }).length);
     expect(unfocusable, path).toBe(0);
+    await expect(main.getByRole('link', { name: /^Read \/ comment on dev\.to ↗ \(opens in new tab\)$/ }), path).toBeVisible();
   }
 });

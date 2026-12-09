@@ -26,7 +26,7 @@ const dateLabel = new Intl.DateTimeFormat('en-US', {
     <div class="tags">{article.tag_list.map((tag) => <span class="tag">{tag}</span>)}</div>
     {article.cover_image && <img class="cover" src={article.cover_image} alt="" />}
     <div class="prose" set:html={article.body_html} />
-    <a class="devto" href={article.url} target="_blank" rel="noreferrer">Read / comment on dev.to ↗</a>
+    <a class="devto" href={article.url} target="_blank" rel="noreferrer">Read / comment on dev.to ↗<span class="sr-only"> (opens in new tab)</span></a>
   </article>
 </Base>
 
