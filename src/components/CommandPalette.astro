@@ -131,7 +131,14 @@ const entries = [
     else if (event.key === 'Enter') { event.preventDefault(); void select(active); }
   });
   dialog?.addEventListener('click', (event) => { if (event.target === dialog) close(); });
-  dialog?.addEventListener('close', () => previousFocus?.focus());
+  dialog?.addEventListener('close', () => {
+    if (!previousFocus) return;
+    // The opener may be hidden by now: the mobile menu folds away when search opens, and the narrow Search button
+    // disappears if the window grew past the breakpoint. Then focus the Menu button (for a link in the menu) or the
+    // Search button that is showing, rather than losing focus to the page.
+    const candidates = [previousFocus, ...(previousFocus.closest('#site-nav') ? document.querySelectorAll<HTMLElement>('[data-menu-toggle]') : []), ...document.querySelectorAll<HTMLElement>('[data-site-header] [data-palette-open]')];
+    candidates.find((node) => node.checkVisibility())?.focus();
+  });
   // Another dialog keeps its keys: a native one, or a widget's role="dialog" such as the poker deck.
   const inOtherDialog = (event: KeyboardEvent) => [...document.querySelectorAll('dialog[open]')].some((node) => node !== dialog)
     || (event.target instanceof Element && event.target.closest('[role="dialog"], [role="alertdialog"]') !== null);

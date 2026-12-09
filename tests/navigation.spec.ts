@@ -524,6 +524,20 @@ test.describe('command palette', () => {
     await page.keyboard.press('ControlOrMeta+K');
     await expect(palette).toHaveAttribute('open', '');
   });
+
+  test('closing search from inside the mobile menu returns focus to the Menu button', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/widgets');
+    const menu = page.getByRole('button', { name: 'Menu' });
+    await menu.click();
+    await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Writing' }).focus();
+    await page.keyboard.press('/');
+    await expect(page.locator('dialog[data-palette]')).toHaveAttribute('open', '');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('dialog[data-palette]')).not.toHaveAttribute('open');
+    // Search folded the menu away, so the link can't take focus back; the Menu button that reopens it does.
+    await expect(menu).toBeFocused();
+  });
 });
 
 test('the Overview years count is worked out on the day the page is read', async ({ page }) => {
