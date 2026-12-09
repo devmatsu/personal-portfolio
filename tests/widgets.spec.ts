@@ -193,6 +193,17 @@ test('on a phone the winner shows over the wheel, in view right after the spin',
   await expect(page.getByRole('img', { name: /^Wheel with/ })).toBeInViewport({ ratio: 0.5 });
 });
 
+test('Spin keeps keyboard focus while the wheel turns and after it stops', async ({ page }) => {
+  await page.goto('/widgets/wheel');
+  const spin = page.getByRole('button', { name: 'Spin' });
+  await spin.focus();
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(300);
+  await expect(spin).toBeFocused();
+  await expect(wheelResult(page)).toBeVisible({ timeout: 8000 });
+  await expect(spin).toBeFocused();
+});
+
 test('on a phone the page never gets wider than the screen while the wheel spins', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/widgets/wheel');
@@ -391,6 +402,18 @@ test.describe('Coin flip', () => {
     await expect(flip).toBeEnabled();
     await page.getByRole('button', { name: 'Flip the coin' }).click();
     await expect(result(page)).toHaveText('Tails 2');
+  });
+
+  test('Enter on Flip keeps keyboard focus on it while the coin is in the air and after it lands', async ({ page }) => {
+    await rigCoin(page, [4]);
+    await page.goto('/widgets/coin');
+    const flip = page.getByRole('button', { name: 'Flip', exact: true });
+    await flip.focus();
+    await page.keyboard.press('Enter');
+    await expect(result(page)).toHaveText('Flipping…');
+    await expect(flip).toBeFocused();
+    await expect(result(page)).toHaveText('Heads 1');
+    await expect(flip).toBeFocused();
   });
 
   test('Space flips the coin, and reduced motion lands it without the spin', async ({ page }) => {
