@@ -246,6 +246,19 @@ test.describe('Rubik timer keyboard shortcuts', () => {
     await expect(page.getByRole('button', { name: solveTime!, exact: true })).toBeVisible();
   });
 
+  test('deleting the last solve resets the clock', async ({ page }) => {
+    await page.locator('main h1').click();
+    await page.keyboard.down('Space');
+    await page.waitForTimeout(400);
+    await page.keyboard.up('Space');
+    await page.waitForTimeout(100);
+    await page.keyboard.press('a');
+    await expect(page.getByText('1 solves')).toBeVisible();
+    await page.getByRole('button', { name: 'Delete solve 1' }).click();
+    await expect(page.getByText('0 solves')).toBeVisible();
+    await expect(page.getByRole('region', { name: "Rubik's cube timer" }).getByText(/^\d+:\d{2}\.\d{2}$/)).toHaveText('0:00.00');
+  });
+
   test('holding Space after clicking a penalty starts the next solve without toggling it', async ({ page }) => {
     await page.locator('main h1').click();
     await page.keyboard.down('Space');

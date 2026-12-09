@@ -141,7 +141,7 @@ export default function Timer() {
 
   const currentTime = (solve: Solve): string => formatTime(effectiveTime(solve));
   const best = solves.length ? Math.min(...solves.map(effectiveTime)) : null;
-  const shown = phase === 'running' ? display : phase === 'inspection' ? display : solves.length ? currentTime(solves[0]!) : display;
+  const shown = phase === 'running' || phase === 'inspection' ? display : solves.length ? currentTime(solves[0]!) : '0:00.00';
   const areaStart = () => { if (phaseRef.current === 'idle') beginHold(); };
   const areaEnd = () => { if (phaseRef.current === 'holding' || phaseRef.current === 'ready') cancelHold(); else stopOrStart(); };
 
