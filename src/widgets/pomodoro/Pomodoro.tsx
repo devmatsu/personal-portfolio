@@ -10,16 +10,29 @@ const TIMER_KEY = 'v3.pomodoro.timer';
 const MODES: readonly Mode[] = ['focus', 'short', 'long'];
 interface Stored { settings: Settings; today: string; count: number }
 const todayKey = () => { const date = new Date(); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; };
+const maxSetting = (key: keyof Settings) => key === 'longEvery' ? 12 : 90;
+
+/** Saved settings, each field kept only if the settings inputs could have produced it (a whole number in range). */
+function readSettings(value: object): Settings {
+  const saved = value as Partial<Record<keyof Settings, unknown>>;
+  const settings = { ...DEFAULT_SETTINGS };
+  for (const key of Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]) {
+    const field = saved[key];
+    if (typeof field === 'number' && Number.isInteger(field) && field >= 1 && field <= maxSetting(key)) settings[key] = field;
+  }
+  return settings;
+}
 
 function loadStored(): Stored {
   try {
     const value: unknown = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (value && typeof value === 'object') {
       const stored = value as Partial<Stored>;
-      if (stored.settings && stored.today === todayKey() && typeof stored.count === 'number') {
-        return { settings: stored.settings, today: stored.today, count: stored.count };
+      if (stored.settings && typeof stored.settings === 'object') {
+        const settings = readSettings(stored.settings);
+        if (stored.today === todayKey() && typeof stored.count === 'number') return { settings, today: stored.today, count: stored.count };
+        return { settings, today: todayKey(), count: 0 };
       }
-      if (stored.settings) return { settings: stored.settings, today: todayKey(), count: 0 };
     }
   } catch { /* Ignore malformed local storage. */ }
   return { settings: DEFAULT_SETTINGS, today: todayKey(), count: 0 };
@@ -110,7 +123,6 @@ export default function Pomodoro() {
   // Inputs keep the typed text as a draft so clearing a field or typing a new value isn't clamped
   // mid-edit; in-range values apply live, anything else is clamped on blur or Enter.
   const [drafts, setDrafts] = useState<Partial<Record<keyof Settings, string>>>({});
-  const maxSetting = (key: keyof Settings) => key === 'longEvery' ? 12 : 90;
   const applySetting = (key: keyof Settings, value: number) => {
     if (value === settings[key]) return;
     const next = { ...settings, [key]: value };

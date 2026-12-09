@@ -78,6 +78,43 @@ test.describe('Pomodoro settings', () => {
   });
 });
 
+test.describe('Corrupt saved widget state', () => {
+  const seed = (page: Page, key: string, value: unknown) => page.addInitScript(([k, v]) => localStorage.setItem(k, v), [key, JSON.stringify(value)] as const);
+
+  test('Pomodoro settings without values fall back to the defaults and the timer runs', async ({ page }) => {
+    await seed(page, 'v3.pomodoro.state', { settings: {} });
+    await page.goto('/widgets/pomodoro');
+    await expect(pomodoroReadout(page)).toHaveText('25:00');
+    await page.getByRole('button', { name: 'Start' }).click();
+    await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+    await expect(pomodoroReadout(page)).toHaveText(/^24:5\d$/);
+  });
+
+  test('Pomodoro settings out of range fall back to the default for each field', async ({ page }) => {
+    await seed(page, 'v3.pomodoro.state', { settings: { focus: 0, short: 91, long: 2.5, longEvery: 1e9 } });
+    await page.goto('/widgets/pomodoro');
+    await expect(pomodoroReadout(page)).toHaveText('25:00');
+    await expect(page.getByLabel('Focus (min)')).toHaveValue('25');
+    await expect(page.getByLabel('Short break (min)')).toHaveValue('5');
+    await expect(page.getByLabel('Long break (min)')).toHaveValue('15');
+    await expect(page.getByLabel('Long break every')).toHaveValue('4');
+    await page.getByRole('button', { name: 'Start' }).click();
+    await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+  });
+
+  test('a malformed Rubik solve is dropped and the valid one still counts', async ({ page }) => {
+    await seed(page, 'v3.rubik.solves', [
+      { id: 1, timeMs: 'fast', penalty: 'bogus', createdAt: 1 },
+      { id: 'kept', timeMs: 12_340, penalty: 'none', createdAt: 2 },
+    ]);
+    await page.goto('/widgets/rubik');
+    await expect(page.getByText('1 solves')).toBeVisible();
+    const stats = page.getByLabel('Session statistics');
+    await expect(stats).toContainText('Best0:12.34');
+    await expect(stats).toContainText('Mean0:12.34');
+  });
+});
+
 test('widgets keep working when storage is blocked', async ({ page }) => {
   await page.addInitScript(() => { Storage.prototype.setItem = () => { throw new DOMException('Storage is blocked', 'QuotaExceededError'); }; });
 

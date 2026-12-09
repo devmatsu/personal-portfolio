@@ -6,11 +6,17 @@ import { hasModifier, isShortcutTarget, isTextEntry } from '../shortcuts';
 type Settings = { inspection: boolean };
 const SOLVES_KEY = 'v3.rubik.solves';
 const SETTINGS_KEY = 'v3.rubik.settings';
+const PENALTIES: readonly unknown[] = ['none', 'plus2', 'dnf'] satisfies Solve['penalty'][];
 
 function loadSolves(): Solve[] {
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(SOLVES_KEY) ?? '[]');
-    if (Array.isArray(parsed)) return parsed.filter((item): item is Solve => typeof item === 'object' && item !== null && 'id' in item && 'timeMs' in item && 'penalty' in item);
+    if (Array.isArray(parsed)) {
+      return parsed.filter((item): item is Solve => typeof item === 'object' && item !== null
+        && 'id' in item && typeof item.id === 'string'
+        && 'timeMs' in item && typeof item.timeMs === 'number' && Number.isFinite(item.timeMs)
+        && 'penalty' in item && PENALTIES.includes(item.penalty));
+    }
   } catch { /* Start with an empty session when storage is unavailable or invalid. */ }
   return [];
 }
