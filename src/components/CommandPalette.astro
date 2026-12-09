@@ -24,8 +24,12 @@ const entries = [
     <input type="text" role="combobox" aria-label="Search commands" aria-expanded="true" aria-controls="palette-options" aria-autocomplete="list" placeholder="Search pages, sections, links…" data-palette-input />
     <kbd>ESC</kbd>
   </div>
-  <div class="results" id="palette-options" role="listbox" aria-label="Commands" data-palette-options></div>
+  <div class="results">
+    <div id="palette-options" role="listbox" aria-label="Commands" data-palette-options></div>
+    <div class="empty" hidden data-palette-empty>No results found.</div>
+  </div>
   <p class="hint" data-palette-status aria-live="polite">↑↓ navigate <span>↵ select</span></p>
+  <p class="sr-only" aria-live="polite" data-palette-count></p>
 </dialog>
 <style>
   .palette { position:fixed; inset:0; width:min(560px,calc(100% - 32px)); max-width:none; max-height:min(580px,calc(100% - 48px)); margin:12vh auto auto; padding:0; overflow:hidden; border:1px solid rgba(var(--text-rgb),.12); border-radius:16px; background:var(--surface); color:var(--text); box-shadow:0 24px 90px rgba(0,0,0,.65); }
@@ -41,15 +45,18 @@ const entries = [
   .results :global(.option[aria-selected="true"]), .results :global(.option:hover) { background:rgba(var(--accent-rgb),.13); color:var(--accent); }
   .hint { display:flex; gap:16px; margin:0; padding:10px 18px; border-top:1px solid rgba(var(--text-rgb),.08); color:var(--dim); font:11px var(--font-mono); }
   .hint span { margin-left:auto; }
-  .results :global(.empty) { padding:20px 10px; color:var(--dim); font-size:14px; }
+  .empty { padding:20px 10px; color:var(--dim); font-size:14px; }
   @media (max-width:600px) { .palette { margin-top:8vh; } }
 </style>
 <script>
   import { email } from '../data/contact';
+  import { isShortcutTarget } from '../widgets/shortcuts';
   const dialog = document.querySelector<HTMLDialogElement>('[data-palette]');
   const input = dialog?.querySelector<HTMLInputElement>('[data-palette-input]');
   const list = dialog?.querySelector<HTMLElement>('[data-palette-options]');
+  const empty = dialog?.querySelector<HTMLElement>('[data-palette-empty]');
   const status = dialog?.querySelector<HTMLElement>('[data-palette-status]');
+  const count = dialog?.querySelector<HTMLElement>('[data-palette-count]');
   const entries = JSON.parse(dialog?.dataset.entries ?? '[]') as Array<{group:string;label:string;keywords:string;href?:string;external?:boolean;download?:boolean;action?:string}>;
   const mailEntry = entries.find((item) => item.label === 'Email' && !item.action);
   if (mailEntry) mailEntry.href = `mailto:${email()}`;
@@ -66,7 +73,7 @@ const entries = [
     previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     showHint();
     dialog.showModal();
-    if (input) { input.value = ''; render(); input.focus(); }
+    if (input) { input.value = ''; active = 0; render(); input.focus(); }
   }
   function close() { if (dialog?.open) dialog.close(); }
   function render() {
@@ -76,21 +83,24 @@ const entries = [
     active = Math.min(active, Math.max(0, filtered.length - 1));
     const groups = [...new Set(filtered.map((item) => item.group))];
     list.replaceChildren();
-    if (!filtered.length) {
-      input.removeAttribute('aria-activedescendant');
-      const empty = document.createElement('div'); empty.className = 'empty'; empty.textContent = 'No results found.'; list.append(empty); return;
-    }
-    for (const group of groups) {
-      const heading = document.createElement('div'); heading.className = 'group-label'; heading.textContent = group; list.append(heading);
+    if (empty) empty.hidden = filtered.length > 0;
+    // Its own live region, so the count doesn't overwrite the hint or a copy message.
+    const summary = filtered.length ? `${filtered.length} result${filtered.length === 1 ? '' : 's'}` : 'No results found.';
+    if (count && count.textContent !== summary) count.textContent = summary;
+    if (!filtered.length) { input.removeAttribute('aria-activedescendant'); return; }
+    groups.forEach((group, groupIndex) => {
+      const wrapper = document.createElement('div'); wrapper.setAttribute('role', 'group'); wrapper.setAttribute('aria-labelledby', `palette-group-${groupIndex}`);
+      const heading = document.createElement('div'); heading.className = 'group-label'; heading.id = `palette-group-${groupIndex}`; heading.setAttribute('role', 'presentation'); heading.textContent = group; wrapper.append(heading);
       filtered.forEach((item, index) => {
         if (item.group !== group) return;
         const option = document.createElement('button'); option.type = 'button'; option.className = 'option'; option.id = `palette-option-${index}`; option.setAttribute('role', 'option'); option.setAttribute('aria-selected', String(index === active)); option.textContent = item.label;
         option.addEventListener('mouseenter', () => { active = index; updateActive(); });
         // Tab can focus an option directly; keep it the one Enter picks.
         option.addEventListener('focus', () => { active = index; updateActive(); });
-        option.addEventListener('click', () => select(index)); list.append(option);
+        option.addEventListener('click', () => select(index)); wrapper.append(option);
       });
-    }
+      list.append(wrapper);
+    });
     updateActive();
   }
   function updateActive() {
@@ -121,10 +131,22 @@ const entries = [
     else if (event.key === 'Enter') { event.preventDefault(); void select(active); }
   });
   dialog?.addEventListener('click', (event) => { if (event.target === dialog) close(); });
-  dialog?.addEventListener('close', () => previousFocus?.focus());
+  dialog?.addEventListener('close', () => {
+    if (!previousFocus) return;
+    // The opener may be hidden by now: the mobile menu folds away when search opens, and the narrow Search button
+    // disappears if the window grew past the breakpoint. Then focus the Menu button (for a link in the menu) or the
+    // Search button that is showing, rather than losing focus to the page.
+    const candidates = [previousFocus, ...(previousFocus.closest('#site-nav') ? document.querySelectorAll<HTMLElement>('[data-menu-toggle]') : []), ...document.querySelectorAll<HTMLElement>('[data-site-header] [data-palette-open]')];
+    candidates.find((node) => node.checkVisibility())?.focus();
+  });
+  // Another dialog keeps its keys: a native one, or a widget's role="dialog" such as the poker deck.
+  const inOtherDialog = (event: KeyboardEvent) => [...document.querySelectorAll('dialog[open]')].some((node) => node !== dialog)
+    || (event.target instanceof Element && event.target.closest('[role="dialog"], [role="alertdialog"]') !== null);
+  // Through the event, like the header button, so everything listening (the mobile menu) sees every opening.
+  const requestOpen = () => window.dispatchEvent(new CustomEvent('palette:open'));
   document.addEventListener('keydown', (event) => {
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); open(); }
-    else if (event.key === '/' && !event.metaKey && !event.ctrlKey && !(event.target instanceof HTMLInputElement) && !(event.target instanceof HTMLTextAreaElement) && !(event.target instanceof HTMLElement && event.target.isContentEditable)) { event.preventDefault(); open(); }
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { if (inOtherDialog(event)) return; event.preventDefault(); requestOpen(); }
+    else if (event.key === '/' && isShortcutTarget(event) && !inOtherDialog(event)) { event.preventDefault(); requestOpen(); }
     else if (event.key === 'Escape' && dialog?.open) close();
   });
   window.addEventListener('palette:open', open as EventListener);

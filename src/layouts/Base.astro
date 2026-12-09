@@ -19,10 +19,11 @@ import geistLatin from '@fontsource-variable/geist/files/geist-latin-wght-normal
 import geistMonoLatin from '@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2?url';
 // Nav renders this inline script in <body>, after the CSP <meta> is written, so its hash is registered here.
 Astro.csp?.insertScriptHash(inlineScriptHash(searchShortcutLabel));
-interface Props { title?: string; description?: string; image?: string }
-const { title, description = SITE.description, image = `${SITE.url}/images/page_preview.png` } = Astro.props;
+// `canonical={false}` (the 404 page) leaves out the canonical link and og:url: a "not found" page has no address of its own.
+interface Props { title?: string; description?: string; image?: string; canonical?: boolean }
+const { title, description = SITE.description, image = `${SITE.url}/images/page_preview.png`, canonical = true } = Astro.props;
 const pageTitle = title ? `${title} · Matsu` : SITE.title;
-const canonical = new URL(Astro.url.pathname, SITE.url).href;
+const canonicalUrl = canonical ? new URL(Astro.url.pathname, SITE.url).href : undefined;
 ---
 <!doctype html>
 <html lang="en">
@@ -34,12 +35,12 @@ const canonical = new URL(Astro.url.pathname, SITE.url).href;
     <meta name="robots" content="noindex, nofollow" />
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={canonical} />
+    {canonicalUrl && <link rel="canonical" href={canonicalUrl} />}
     <!-- SVG for modern browsers; the .ico (16/32/48) for the rest; iOS home screen uses the touch icon. -->
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta property="og:url" content={canonical} />
+    {canonicalUrl && <meta property="og:url" content={canonicalUrl} />}
     <meta property="og:type" content="website" />
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={description} />
