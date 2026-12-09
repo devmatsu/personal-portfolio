@@ -58,6 +58,20 @@ test('once calculated, the status line reads out every player\'s equity on the s
   await expect(status(page)).toHaveText('Choose your two hole cards.');
 });
 
+test('on a 320px screen the made hand is shown in full without sideways scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  // You A♠ K♠, opponent 1 J♥ J♦ on J♠ 7♠ 2♦: three Jacks.
+  await loadSaved(page, JSON.stringify({
+    cards: [['hero:0', 48], ['hero:1', 44], ['opp:1:0', 37], ['opp:1:1', 38], ['board:0', 36], ['board:1', 20], ['board:2', 2]],
+    opponents: [{ id: 1 }],
+    nextId: 2,
+  }));
+  const made = strip(page, 'Opponent 1').getByText('Three of a kind, Jacks', { exact: true });
+  await expect(made).toBeVisible();
+  expect(await made.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
 test('rewinding to the flop shows who led there and the outs for the turn card', async ({ page }) => {
   await street(page, 'Flop').click();
   await expect(street(page, 'Flop')).toHaveAttribute('aria-pressed', 'true');
