@@ -268,6 +268,27 @@ test.describe('mobile navigation without JavaScript', () => {
   });
 });
 
+test('Tab moves through the header in the order it is shown', async ({ page }) => {
+  const tabFromLogo = async (count: number) => {
+    await page.getByRole('link', { name: 'Matsu home' }).focus();
+    const reached: string[] = [];
+    for (let step = 0; step < count; step++) {
+      await page.keyboard.press('Tab');
+      reached.push(await page.evaluate(() => document.activeElement?.textContent?.trim() ?? ''));
+    }
+    return reached;
+  };
+
+  // Narrow: the bar shows the logo, Search, then Menu.
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/widgets');
+  expect((await tabFromLogo(2)).map((label) => label.replace(/\s*(⌘K|Ctrl K)$/, ''))).toEqual(['Search', 'Menu']);
+
+  // Wide: the logo, the links, then Search.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  expect((await tabFromLogo(7)).map((label) => label.replace(/\s*(⌘K|Ctrl K)$/, ''))).toEqual(['Overview', 'Experience', 'Workflow', 'Contact', 'Writing', 'Widgets', 'Search']);
+});
+
 test('opening the mobile menu does not move the page or change the highlighted section', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
