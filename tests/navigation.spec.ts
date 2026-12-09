@@ -487,6 +487,37 @@ test.describe('command palette', () => {
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/writing\/?$/);
   });
+
+  test('the shortcuts leave other dialogs and text fields alone', async ({ page }) => {
+    const palette = page.locator('dialog[data-palette]');
+    await page.goto('/widgets/poker');
+    await page.getByRole('button', { name: 'River: empty' }).click();
+    await expect(page.getByRole('dialog', { name: 'Pick the river' })).toBeVisible();
+    await page.keyboard.press('/');
+    await page.keyboard.press('ControlOrMeta+K');
+    await expect(palette).not.toHaveAttribute('open');
+
+    // A dropdown is a text entry too: "/" may be what the visitor is typing to pick an option.
+    await page.locator('main h1').evaluate((heading) => {
+      const select = document.createElement('select');
+      select.append(new Option('a'), new Option('/'));
+      heading.after(select);
+    });
+    await page.locator('main select').focus();
+    await page.keyboard.press('/');
+    await expect(palette).not.toHaveAttribute('open');
+
+    await page.getByRole('button', { name: 'Close the deck' }).click();
+    await page.locator('main h1').click();
+    await page.keyboard.press('/');
+    await expect(palette).toHaveAttribute('open', '');
+    // Inside the palette's own field the shortcut keeps it open instead of typing or reaching the browser.
+    await page.keyboard.press('ControlOrMeta+K');
+    await expect(palette).toHaveAttribute('open', '');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('ControlOrMeta+K');
+    await expect(palette).toHaveAttribute('open', '');
+  });
 });
 
 test('the email address is in nothing the homepage serves, yet the visitor sees it', async ({ page, baseURL }) => {
