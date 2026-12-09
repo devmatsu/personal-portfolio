@@ -58,6 +58,26 @@ test('once calculated, the status line reads out every player\'s equity on the s
   await expect(status(page)).toHaveText('Choose your two hole cards.');
 });
 
+test('changing the table never announces a summary without numbers', async ({ page }) => {
+  await expect(status(page)).toHaveText('You 17%, Opponent 1 24%, Opponent 2 60%');
+  // Every text the status region holds from here on, including ones replaced within the same frame.
+  await status(page).evaluate((region) => {
+    const seen: string[] = [];
+    (window as Window & { statusTexts?: string[] }).statusTexts = seen;
+    new MutationObserver((records) => {
+      for (const record of records) {
+        if (record.oldValue !== null) seen.push(record.oldValue);
+        for (const node of [...record.addedNodes, ...record.removedNodes]) seen.push(node.textContent ?? '');
+      }
+      seen.push(region.textContent ?? '');
+    }).observe(region, { subtree: true, childList: true, characterData: true, characterDataOldValue: true });
+  });
+  await page.getByRole('button', { name: 'Remove opponent 1' }).click();
+  await expect(status(page)).toHaveText(/^You \S+%, Opponent 1 \S+%$/);
+  const texts = await page.evaluate(() => (window as Window & { statusTexts?: string[] }).statusTexts!);
+  expect(texts.filter((text) => text.includes('—'))).toEqual([]);
+});
+
 test('on a 320px screen the made hand is shown in full without sideways scrolling', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   // You A♠ K♠, opponent 1 J♥ J♦ on J♠ 7♠ 2♦: three Jacks.

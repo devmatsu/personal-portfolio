@@ -277,7 +277,7 @@ export default function Poker() {
   else if (equity.status === 'error') status = equity.error ?? 'Something went wrong.';
   else if (calculating) status = 'Calculating…';
   // Once the numbers are in, screen readers hear them (sighted visitors read the strips, so the line stays blank).
-  const summary = status || equity.status !== 'done' ? '' : players.map((player) => {
+  const summary = status || equity.status !== 'done' || !equity.result ? '' : players.map((player) => {
     const value = statsFor(equity.result, player.seat)?.equity;
     return `${player.name} ${value === undefined ? '—' : wholePercent(value)}`;
   }).join(', ');
