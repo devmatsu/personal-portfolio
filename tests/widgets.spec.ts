@@ -118,9 +118,23 @@ test.describe('Corrupt saved widget state', () => {
     await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
   });
 
+  test('a saved Pomodoro timer or count below zero falls back to a fresh session', async ({ page }) => {
+    await page.addInitScript(() => {
+      const date = new Date();
+      const today = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+      localStorage.setItem('v3.pomodoro.state', JSON.stringify({ settings: { focus: 25, short: 5, long: 15, longEvery: 4 }, today, count: -3 }));
+      localStorage.setItem('v3.pomodoro.timer', JSON.stringify({ mode: 'focus', remainingMs: -5000, totalMs: 1_500_000, endAt: null, completedFocus: -1 }));
+    });
+    await page.goto('/widgets/pomodoro');
+    await expect(pomodoroReadout(page)).toHaveText('25:00');
+    await expect(page.getByRole('img', { name: '0 of 4 focus sessions' })).toBeVisible();
+    await expect(page.getByText(/^Today: /)).toHaveText('Today: 0 focus sessions completed');
+  });
+
   test('a malformed Rubik solve is dropped and the valid one still counts', async ({ page }) => {
     await seed(page, 'v3.rubik.solves', [
       { id: 1, timeMs: 'fast', penalty: 'bogus', createdAt: 1 },
+      { id: 'negative', timeMs: -500, penalty: 'none', createdAt: 3 },
       { id: 'kept', timeMs: 12_340, penalty: 'none', createdAt: 2 },
     ]);
     await page.goto('/widgets/rubik');
@@ -204,20 +218,6 @@ test('Spin keeps keyboard focus while the wheel turns and after it stops', async
   await expect(spin).toBeFocused();
 });
 
-test('on a phone the page never gets wider than the screen while the wheel spins', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/widgets/wheel');
-  const spin = page.getByRole('button', { name: 'Spin' });
-  await spin.scrollIntoViewIfNeeded();
-  // Note the widest the page gets on every frame; a spin is at least five full turns, so it passes every angle.
-  await page.evaluate(() => {
-    const widths = { frames: 0, widest: 0, screen: document.documentElement.clientWidth };
-    (window as Window & { pageWidths?: typeof widths }).pageWidths = widths;
-    const sample = () => {
-      widths.frames += 1;
-      widths.widest = Math.max(widths.widest, document.documentElement.scrollWidth);
-      requestAnimationFrame(sample);
-    };
 test('a second Spin while the wheel turns is ignored', async ({ page }) => {
   await page.goto('/widgets/wheel');
   const options = page.getByRole('list', { name: 'Wheel options' }).getByRole('listitem');
@@ -233,6 +233,20 @@ test('a second Spin while the wheel turns is ignored', async ({ page }) => {
   await expect(options).toHaveCount(3);
 });
 
+test('on a phone the page never gets wider than the screen while the wheel spins', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/widgets/wheel');
+  const spin = page.getByRole('button', { name: 'Spin' });
+  await spin.scrollIntoViewIfNeeded();
+  // Note the widest the page gets on every frame; a spin is at least five full turns, so it passes every angle.
+  await page.evaluate(() => {
+    const widths = { frames: 0, widest: 0, screen: document.documentElement.clientWidth };
+    (window as Window & { pageWidths?: typeof widths }).pageWidths = widths;
+    const sample = () => {
+      widths.frames += 1;
+      widths.widest = Math.max(widths.widest, document.documentElement.scrollWidth);
+      requestAnimationFrame(sample);
+    };
     requestAnimationFrame(sample);
   });
   await spin.click();
@@ -431,20 +445,6 @@ test.describe('Coin flip', () => {
     await expect(flip).toBeFocused();
   });
 
-  test('Space flips the coin, and reduced motion lands it without the spin', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await rigCoin(page, [1]);
-    await page.goto('/widgets/coin');
-    await expect(page.getByRole('button', { name: 'Flip', exact: true })).toBeVisible();
-    await page.locator('main h1').click();
-    await page.keyboard.press('Space');
-    // The full spin takes over a second; with reduced motion the result is there well before that.
-    await expect(result(page)).toHaveText('Tails 2', { timeout: 800 });
-  });
-});
-
-test('widget pages link back to the index and mark the current widget', async ({ page }) => {
-  for (const [slug, label] of [['rubik', 'Rubik'], ['wheel', 'Wheel'], ['pomodoro', 'Pomodoro'], ['poker', 'Poker'], ['coin', 'Coin']] as const) {
   test('Flip pressed again while the coin is in the air does not flip it twice', async ({ page }) => {
     await rigCoin(page, [4, 7]);
     await page.goto('/widgets/coin');
@@ -459,6 +459,20 @@ test('widget pages link back to the index and mark the current widget', async ({
     await expect(result(page)).toHaveText('Heads 1');
   });
 
+  test('Space flips the coin, and reduced motion lands it without the spin', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await rigCoin(page, [1]);
+    await page.goto('/widgets/coin');
+    await expect(page.getByRole('button', { name: 'Flip', exact: true })).toBeVisible();
+    await page.locator('main h1').click();
+    await page.keyboard.press('Space');
+    // The full spin takes over a second; with reduced motion the result is there well before that.
+    await expect(result(page)).toHaveText('Tails 2', { timeout: 800 });
+  });
+});
+
+test('widget pages link back to the index and mark the current widget', async ({ page }) => {
+  for (const [slug, label] of [['rubik', 'Rubik'], ['wheel', 'Wheel'], ['pomodoro', 'Pomodoro'], ['poker', 'Poker'], ['coin', 'Coin']] as const) {
     await page.goto(`/widgets/${slug}`);
     const switcher = page.getByRole('navigation', { name: 'Switch widget' });
     await expect(switcher.locator('a[aria-current="page"]')).toHaveText(label);

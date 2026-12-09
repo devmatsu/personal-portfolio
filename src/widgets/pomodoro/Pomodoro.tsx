@@ -30,7 +30,7 @@ function loadStored(): Stored {
       const stored = value as Partial<Stored>;
       if (stored.settings && typeof stored.settings === 'object') {
         const settings = readSettings(stored.settings);
-        if (stored.today === todayKey() && typeof stored.count === 'number') return { settings, today: stored.today, count: stored.count };
+        if (stored.today === todayKey() && Number.isInteger(stored.count) && stored.count! >= 0) return { settings, today: stored.today, count: stored.count! };
         return { settings, today: todayKey(), count: 0 };
       }
     }
@@ -43,7 +43,8 @@ function loadTimer(settings: Settings): TimerState {
     const value: unknown = JSON.parse(localStorage.getItem(TIMER_KEY) ?? 'null');
     if (value && typeof value === 'object') {
       const saved = value as Partial<TimerState>;
-      if (MODES.includes(saved.mode as Mode) && Number.isFinite(saved.remainingMs) && Number.isFinite(saved.completedFocus)
+      if (MODES.includes(saved.mode as Mode) && Number.isFinite(saved.remainingMs) && saved.remainingMs! >= 0
+        && Number.isInteger(saved.completedFocus) && saved.completedFocus! >= 0
         && (saved.endAt === null || Number.isFinite(saved.endAt))) {
         // Timers saved before the phase length was kept count down from the current setting.
         const totalMs = Number.isFinite(saved.totalMs) && saved.totalMs! > 0 ? saved.totalMs! : durationMs(saved.mode as Mode, settings);

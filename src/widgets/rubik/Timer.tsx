@@ -14,7 +14,7 @@ function loadSolves(): Solve[] {
     if (Array.isArray(parsed)) {
       return parsed.filter((item): item is Solve => typeof item === 'object' && item !== null
         && 'id' in item && typeof item.id === 'string'
-        && 'timeMs' in item && typeof item.timeMs === 'number' && Number.isFinite(item.timeMs)
+        && 'timeMs' in item && typeof item.timeMs === 'number' && Number.isFinite(item.timeMs) && item.timeMs >= 0
         && 'penalty' in item && PENALTIES.includes(item.penalty));
     }
   } catch { /* Start with an empty session when storage is unavailable or invalid. */ }
