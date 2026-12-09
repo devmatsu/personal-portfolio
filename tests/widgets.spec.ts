@@ -76,6 +76,18 @@ test.describe('Pomodoro settings', () => {
     const ring = page.getByRole('region', { name: 'Pomodoro timer' }).locator('svg circle').nth(1);
     await expect.poll(async () => Number(await ring.getAttribute('stroke-dashoffset'))).toBeGreaterThanOrEqual(0);
   });
+
+  test('lengthening the running session leaves the progress ring where the countdown is', async ({ page }) => {
+    await page.getByRole('button', { name: 'Start' }).click();
+    await page.waitForTimeout(1200);
+    await page.getByLabel('Focus (min)').fill('50');
+    await page.getByLabel('Focus (min)').blur();
+    // The running 25-minute session is still nearly full: the ring shows almost no gap.
+    const ring = page.getByRole('region', { name: 'Pomodoro timer' }).locator('svg circle').nth(1);
+    await expect(pomodoroReadout(page)).toHaveText(/^24:5\d$/);
+    const gap = await ring.evaluate((circle) => Number(circle.getAttribute('stroke-dashoffset')) / Number(circle.getAttribute('stroke-dasharray')));
+    expect(gap).toBeLessThan(0.05);
+  });
 });
 
 test.describe('Corrupt saved widget state', () => {

@@ -45,11 +45,14 @@ function loadTimer(settings: Settings): TimerState {
       const saved = value as Partial<TimerState>;
       if (MODES.includes(saved.mode as Mode) && Number.isFinite(saved.remainingMs) && Number.isFinite(saved.completedFocus)
         && (saved.endAt === null || Number.isFinite(saved.endAt))) {
-        return { mode: saved.mode as Mode, remainingMs: saved.remainingMs!, endAt: saved.endAt ?? null, completedFocus: saved.completedFocus! };
+        // Timers saved before the phase length was kept count down from the current setting.
+        const totalMs = Number.isFinite(saved.totalMs) && saved.totalMs! > 0 ? saved.totalMs! : durationMs(saved.mode as Mode, settings);
+        return { mode: saved.mode as Mode, remainingMs: saved.remainingMs!, totalMs, endAt: saved.endAt ?? null, completedFocus: saved.completedFocus! };
       }
     }
   } catch { /* Ignore malformed local storage. */ }
-  return { mode: 'focus', remainingMs: durationMs('focus', settings), endAt: null, completedFocus: 0 };
+  const totalMs = durationMs('focus', settings);
+  return { mode: 'focus', remainingMs: totalMs, totalMs, endAt: null, completedFocus: 0 };
 }
 
 export default function Pomodoro() {
@@ -105,9 +108,9 @@ export default function Pomodoro() {
 
   const start = () => { const at = Date.now(); setNow(at); setTimer((value) => ({ ...value, endAt: at + value.remainingMs })); };
   const pause = () => setTimer((value) => value.endAt === null ? value : ({ ...value, remainingMs: Math.max(0, value.endAt - Date.now()), endAt: null }));
-  const reset = () => setTimer((value) => ({ ...value, remainingMs: durationMs(value.mode, settings), endAt: null }));
+  const reset = () => setTimer((value) => { const totalMs = durationMs(value.mode, settings); return { ...value, remainingMs: totalMs, totalMs, endAt: null }; });
   const skip = () => setTimer((value) => advance(value, settings));
-  const changeMode = (mode: Mode) => setTimer({ mode, remainingMs: durationMs(mode, settings), endAt: null, completedFocus: timer.completedFocus });
+  const changeMode = (mode: Mode) => { const totalMs = durationMs(mode, settings); setTimer({ mode, remainingMs: totalMs, totalMs, endAt: null, completedFocus: timer.completedFocus }); };
 
   useEffect(() => {
     const handle = (event: KeyboardEvent) => {
@@ -127,7 +130,7 @@ export default function Pomodoro() {
     if (value === settings[key]) return;
     const next = { ...settings, [key]: value };
     setStored((old) => ({ ...old, settings: next }));
-    if (timer.endAt === null) setTimer((old) => ({ ...old, remainingMs: durationMs(old.mode, next) }));
+    if (timer.endAt === null) setTimer((old) => { const totalMs = durationMs(old.mode, next); return { ...old, remainingMs: totalMs, totalMs }; });
   };
   const editSetting = (key: keyof Settings, raw: string) => {
     setDrafts((old) => ({ ...old, [key]: raw }));
@@ -146,7 +149,7 @@ export default function Pomodoro() {
     const permission = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
     setNotification(permission === 'granted');
   };
-  const progress = Math.min(1, Math.max(0, current.remainingMs / durationMs(timer.mode, settings)));
+  const progress = Math.min(1, Math.max(0, current.remainingMs / timer.totalMs));
   const radius = 96;
   const circumference = 2 * Math.PI * radius;
 
