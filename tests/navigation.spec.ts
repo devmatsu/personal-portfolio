@@ -529,6 +529,17 @@ test('the Overview years count is worked out on the day the page is read', async
   await expect(years).toHaveText(`${today + 10}+`);
 });
 
+test('the 404 page names no canonical URL; other pages still do', async ({ page }) => {
+  await page.goto('/no-such-page');
+  await expect(page.getByRole('heading', { name: 'Nothing here' })).toBeVisible();
+  await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
+  await expect(page.locator('meta[property="og:url"]')).toHaveCount(0);
+
+  await page.goto('/');
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://devmatsu.com/');
+  await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', 'https://devmatsu.com/');
+});
+
 test('the email address is in nothing the homepage serves, yet the visitor sees it', async ({ page, baseURL }) => {
   const user = ['rodrigo', 'matagawa'].join('.');
   const address = `${user}@${['gmail', 'com'].join('.')}`;
