@@ -276,6 +276,11 @@ export default function Poker() {
   if (blocked) status = problems[0].message;
   else if (equity.status === 'error') status = equity.error ?? 'Something went wrong.';
   else if (calculating) status = 'Calculating…';
+  // Once the numbers are in, screen readers hear them (sighted visitors read the strips, so the line stays blank).
+  const summary = status || equity.status !== 'done' ? '' : players.map((player) => {
+    const value = statsFor(equity.result, player.seat)?.equity;
+    return `${player.name} ${value === undefined ? '—' : wholePercent(value)}`;
+  }).join(', ');
   const viewName = STREETS.find((entry) => entry.boardSize === viewSize)?.name ?? street;
 
   return (
@@ -314,7 +319,7 @@ export default function Poker() {
         </>
       )}
 
-      <p className={styles.status} role="status">{status || '\u00a0'}</p>
+      <p className={styles.status} role="status">{status || (summary ? <span className="sr-only">{summary}</span> : '\u00a0')}</p>
 
       <div className={styles.players}>
         <div className={`${styles.row} ${styles.columns}`}>
