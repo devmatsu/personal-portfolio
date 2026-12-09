@@ -161,7 +161,7 @@ export default function Pomodoro() {
       </svg>
       <div className={styles.readout}><span className={styles.mode}>{timer.mode === 'focus' ? 'FOCUS' : timer.mode === 'short' ? 'SHORT BREAK' : 'LONG BREAK'}</span><span className={styles.time} aria-live="off">{label}</span></div>
     </div>
-    <div className={styles.dots} aria-label={`${timer.completedFocus % settings.longEvery} of ${settings.longEvery} focus sessions`}>
+    <div className={styles.dots} role="img" aria-label={`${timer.completedFocus % settings.longEvery} of ${settings.longEvery} focus sessions`}>
       {Array.from({ length: settings.longEvery }, (_, index) => <span key={index} className={index < timer.completedFocus % settings.longEvery ? styles.dotDone : styles.dot} />)}
     </div>
     <div className={styles.controls}>

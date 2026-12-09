@@ -88,6 +88,10 @@ test.describe('Pomodoro settings', () => {
     const gap = await ring.evaluate((circle) => Number(circle.getAttribute('stroke-dashoffset')) / Number(circle.getAttribute('stroke-dasharray')));
     expect(gap).toBeLessThan(0.05);
   });
+
+  test('the session dots are announced as one image', async ({ page }) => {
+    await expect(page.getByRole('img', { name: '0 of 4 focus sessions' })).toBeVisible();
+  });
 });
 
 test.describe('Corrupt saved widget state', () => {
