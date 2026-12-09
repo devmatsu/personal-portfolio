@@ -10,16 +10,29 @@ const TIMER_KEY = 'v3.pomodoro.timer';
 const MODES: readonly Mode[] = ['focus', 'short', 'long'];
 interface Stored { settings: Settings; today: string; count: number }
 const todayKey = () => { const date = new Date(); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; };
+const maxSetting = (key: keyof Settings) => key === 'longEvery' ? 12 : 90;
+
+/** Saved settings, each field kept only if the settings inputs could have produced it (a whole number in range). */
+function readSettings(value: object): Settings {
+  const saved = value as Partial<Record<keyof Settings, unknown>>;
+  const settings = { ...DEFAULT_SETTINGS };
+  for (const key of Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]) {
+    const field = saved[key];
+    if (typeof field === 'number' && Number.isInteger(field) && field >= 1 && field <= maxSetting(key)) settings[key] = field;
+  }
+  return settings;
+}
 
 function loadStored(): Stored {
   try {
     const value: unknown = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (value && typeof value === 'object') {
       const stored = value as Partial<Stored>;
-      if (stored.settings && stored.today === todayKey() && typeof stored.count === 'number') {
-        return { settings: stored.settings, today: stored.today, count: stored.count };
+      if (stored.settings && typeof stored.settings === 'object') {
+        const settings = readSettings(stored.settings);
+        if (stored.today === todayKey() && Number.isInteger(stored.count) && stored.count! >= 0) return { settings, today: stored.today, count: stored.count! };
+        return { settings, today: todayKey(), count: 0 };
       }
-      if (stored.settings) return { settings: stored.settings, today: todayKey(), count: 0 };
     }
   } catch { /* Ignore malformed local storage. */ }
   return { settings: DEFAULT_SETTINGS, today: todayKey(), count: 0 };
@@ -30,13 +43,17 @@ function loadTimer(settings: Settings): TimerState {
     const value: unknown = JSON.parse(localStorage.getItem(TIMER_KEY) ?? 'null');
     if (value && typeof value === 'object') {
       const saved = value as Partial<TimerState>;
-      if (MODES.includes(saved.mode as Mode) && Number.isFinite(saved.remainingMs) && Number.isFinite(saved.completedFocus)
+      if (MODES.includes(saved.mode as Mode) && Number.isFinite(saved.remainingMs) && saved.remainingMs! >= 0
+        && Number.isInteger(saved.completedFocus) && saved.completedFocus! >= 0
         && (saved.endAt === null || Number.isFinite(saved.endAt))) {
-        return { mode: saved.mode as Mode, remainingMs: saved.remainingMs!, endAt: saved.endAt ?? null, completedFocus: saved.completedFocus! };
+        // Timers saved before the phase length was kept count down from the current setting.
+        const totalMs = Number.isFinite(saved.totalMs) && saved.totalMs! > 0 ? saved.totalMs! : durationMs(saved.mode as Mode, settings);
+        return { mode: saved.mode as Mode, remainingMs: saved.remainingMs!, totalMs, endAt: saved.endAt ?? null, completedFocus: saved.completedFocus! };
       }
     }
   } catch { /* Ignore malformed local storage. */ }
-  return { mode: 'focus', remainingMs: durationMs('focus', settings), endAt: null, completedFocus: 0 };
+  const totalMs = durationMs('focus', settings);
+  return { mode: 'focus', remainingMs: totalMs, totalMs, endAt: null, completedFocus: 0 };
 }
 
 export default function Pomodoro() {
@@ -92,9 +109,9 @@ export default function Pomodoro() {
 
   const start = () => { const at = Date.now(); setNow(at); setTimer((value) => ({ ...value, endAt: at + value.remainingMs })); };
   const pause = () => setTimer((value) => value.endAt === null ? value : ({ ...value, remainingMs: Math.max(0, value.endAt - Date.now()), endAt: null }));
-  const reset = () => setTimer((value) => ({ ...value, remainingMs: durationMs(value.mode, settings), endAt: null }));
+  const reset = () => setTimer((value) => { const totalMs = durationMs(value.mode, settings); return { ...value, remainingMs: totalMs, totalMs, endAt: null }; });
   const skip = () => setTimer((value) => advance(value, settings));
-  const changeMode = (mode: Mode) => setTimer({ mode, remainingMs: durationMs(mode, settings), endAt: null, completedFocus: timer.completedFocus });
+  const changeMode = (mode: Mode) => { const totalMs = durationMs(mode, settings); setTimer({ mode, remainingMs: totalMs, totalMs, endAt: null, completedFocus: timer.completedFocus }); };
 
   useEffect(() => {
     const handle = (event: KeyboardEvent) => {
@@ -110,12 +127,11 @@ export default function Pomodoro() {
   // Inputs keep the typed text as a draft so clearing a field or typing a new value isn't clamped
   // mid-edit; in-range values apply live, anything else is clamped on blur or Enter.
   const [drafts, setDrafts] = useState<Partial<Record<keyof Settings, string>>>({});
-  const maxSetting = (key: keyof Settings) => key === 'longEvery' ? 12 : 90;
   const applySetting = (key: keyof Settings, value: number) => {
     if (value === settings[key]) return;
     const next = { ...settings, [key]: value };
     setStored((old) => ({ ...old, settings: next }));
-    if (timer.endAt === null) setTimer((old) => ({ ...old, remainingMs: durationMs(old.mode, next) }));
+    if (timer.endAt === null) setTimer((old) => { const totalMs = durationMs(old.mode, next); return { ...old, remainingMs: totalMs, totalMs }; });
   };
   const editSetting = (key: keyof Settings, raw: string) => {
     setDrafts((old) => ({ ...old, [key]: raw }));
@@ -134,7 +150,7 @@ export default function Pomodoro() {
     const permission = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
     setNotification(permission === 'granted');
   };
-  const progress = Math.min(1, Math.max(0, current.remainingMs / durationMs(timer.mode, settings)));
+  const progress = Math.min(1, Math.max(0, current.remainingMs / timer.totalMs));
   const radius = 96;
   const circumference = 2 * Math.PI * radius;
 
@@ -146,7 +162,7 @@ export default function Pomodoro() {
       </svg>
       <div className={styles.readout}><span className={styles.mode}>{timer.mode === 'focus' ? 'FOCUS' : timer.mode === 'short' ? 'SHORT BREAK' : 'LONG BREAK'}</span><span className={styles.time} aria-live="off">{label}</span></div>
     </div>
-    <div className={styles.dots} aria-label={`${timer.completedFocus % settings.longEvery} of ${settings.longEvery} focus sessions`}>
+    <div className={styles.dots} role="img" aria-label={`${timer.completedFocus % settings.longEvery} of ${settings.longEvery} focus sessions`}>
       {Array.from({ length: settings.longEvery }, (_, index) => <span key={index} className={index < timer.completedFocus % settings.longEvery ? styles.dotDone : styles.dot} />)}
     </div>
     <div className={styles.controls}>

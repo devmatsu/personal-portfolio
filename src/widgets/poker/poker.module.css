@@ -207,6 +207,10 @@
   .outCards .sm i { margin-top: 0; font-size: 10px; }
   .badge { padding: 3px 8px; font-size: 10px; }
 }
+/* Narrower than the smallest common phone (375px) the made hand no longer fits on one line: it wraps instead of being cut. */
+@media (max-width: 374px) {
+  .made { overflow: visible; white-space: normal; }
+}
 /* Touch: every control is at least 44px tall to tap; the extra height is hit area (negative margins keep the look). */
 @media (hover: none) {
   .streetButton { min-height: 44px; margin-block: -10px; }

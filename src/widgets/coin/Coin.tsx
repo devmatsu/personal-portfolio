@@ -62,7 +62,7 @@ export default function Coin() {
   return <section className={styles.widget} aria-label="Coin flip">
     <div className={`${styles.table} ${flipping && !reducedMotion ? styles.tossing : ''}`}>
       <span className={styles.shadow} aria-hidden="true" />
-      <button type="button" className={styles.stage} onClick={flip} disabled={flipping} aria-label="Flip the coin">
+      <button type="button" className={styles.stage} onClick={flip} aria-disabled={flipping} aria-label="Flip the coin">
         <span className={styles.lift} aria-hidden="true">
           <span className={styles.spin} style={spin}>
             {EDGE_SLICES.map((z) => <span key={z} className={styles.slice} style={{ transform: `translateZ(${z}px)` }} />)}
@@ -76,7 +76,7 @@ export default function Coin() {
     <p className={styles.result} aria-live="polite" aria-atomic="true">
       {result ? <><span className={styles.word}>{result.name}</span> <span className={styles.value}>{result.value}</span></> : flipping ? 'Flipping…' : ''}
     </p>
-    <button className="btn btn-primary" type="button" onClick={flip} disabled={flipping}>Flip</button>
+    <button className="btn btn-primary" type="button" onClick={flip} aria-disabled={flipping}>Flip</button>
     <p className={styles.hint}>Space or tap the coin to flip</p>
   </section>;
 }
