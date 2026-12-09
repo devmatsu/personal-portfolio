@@ -218,6 +218,21 @@ test('on a phone the page never gets wider than the screen while the wheel spins
       widths.widest = Math.max(widths.widest, document.documentElement.scrollWidth);
       requestAnimationFrame(sample);
     };
+test('a second Spin while the wheel turns is ignored', async ({ page }) => {
+  await page.goto('/widgets/wheel');
+  const options = page.getByRole('list', { name: 'Wheel options' }).getByRole('listitem');
+  await expect(options).toHaveCount(4);
+  await page.getByLabel('Remove winner after spin').check();
+  const spin = page.getByRole('button', { name: 'Spin' });
+  await spin.click();
+  await spin.press('Enter');
+  await spin.click({ force: true });
+  await expect(wheelResult(page)).toBeVisible({ timeout: 8000 });
+  // A second spin would have removed a second winner by now.
+  await page.waitForTimeout(800);
+  await expect(options).toHaveCount(3);
+});
+
     requestAnimationFrame(sample);
   });
   await spin.click();
@@ -430,6 +445,20 @@ test.describe('Coin flip', () => {
 
 test('widget pages link back to the index and mark the current widget', async ({ page }) => {
   for (const [slug, label] of [['rubik', 'Rubik'], ['wheel', 'Wheel'], ['pomodoro', 'Pomodoro'], ['poker', 'Poker'], ['coin', 'Coin']] as const) {
+  test('Flip pressed again while the coin is in the air does not flip it twice', async ({ page }) => {
+    await rigCoin(page, [4, 7]);
+    await page.goto('/widgets/coin');
+    const flip = page.getByRole('button', { name: 'Flip', exact: true });
+    await flip.click();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Space');
+    await page.getByRole('button', { name: 'Flip the coin' }).click({ force: true });
+    await expect(result(page)).toHaveText('Heads 1');
+    // The rigged second draw (Tails) would land a moment later if any of those started another flip.
+    await page.waitForTimeout(1500);
+    await expect(result(page)).toHaveText('Heads 1');
+  });
+
     await page.goto(`/widgets/${slug}`);
     const switcher = page.getByRole('navigation', { name: 'Switch widget' });
     await expect(switcher.locator('a[aria-current="page"]')).toHaveText(label);
