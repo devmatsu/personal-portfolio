@@ -520,6 +520,15 @@ test.describe('command palette', () => {
   });
 });
 
+test('the Overview years count is worked out on the day the page is read', async ({ page }) => {
+  const years = page.locator('#overview .years .number');
+  await page.goto('/');
+  const today = Number((await years.textContent())!.replace(/\D/g, ''));
+  await page.clock.setFixedTime(new Date(Date.now() + 10 * 365.25 * 24 * 60 * 60 * 1000));
+  await page.reload();
+  await expect(years).toHaveText(`${today + 10}+`);
+});
+
 test('the email address is in nothing the homepage serves, yet the visitor sees it', async ({ page, baseURL }) => {
   const user = ['rodrigo', 'matagawa'].join('.');
   const address = `${user}@${['gmail', 'com'].join('.')}`;
