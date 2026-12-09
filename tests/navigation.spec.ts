@@ -396,3 +396,22 @@ test.describe('command palette', () => {
     await expect.poll(() => page.evaluate(() => Math.round(document.getElementById('experience')!.getBoundingClientRect().top))).toBeLessThan(110);
   });
 });
+
+test('the email address is in nothing the homepage serves, yet the visitor sees it', async ({ page, baseURL }) => {
+  const user = ['rodrigo', 'matagawa'].join('.');
+  const address = `${user}@${['gmail', 'com'].join('.')}`;
+  const bodies: Promise<{ url: string; body: string }>[] = [];
+  page.on('response', (response) => {
+    const type = response.headers()['content-type'] ?? '';
+    if (new URL(response.url()).origin !== new URL(baseURL!).origin || !/html|javascript|css/.test(type)) return;
+    bodies.push(response.text().then((body) => ({ url: response.url(), body })));
+  });
+  await page.goto('/');
+  await page.waitForLoadState('networkidle');
+  const served = await Promise.all(bodies);
+  expect(served.some(({ url }) => url.endsWith('.js'))).toBe(true);
+  for (const { url, body } of served) {
+    for (const needle of [address, `${user}@`, [...address].reverse().join('')]) expect(body.includes(needle), `${url} contains ${needle}`).toBe(false);
+  }
+  await expect(page.locator('#contact')).toContainText(address);
+});
