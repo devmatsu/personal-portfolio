@@ -395,6 +395,23 @@ test.describe('command palette', () => {
     await expect(page).toHaveURL(/\/$/);
     await expect.poll(() => page.evaluate(() => Math.round(document.getElementById('experience')!.getBoundingClientRect().top))).toBeLessThan(110);
   });
+
+  test('reopening highlights the first row again', async ({ page }) => {
+    await page.goto('/widgets');
+    await page.locator('main h1').click();
+    // Keep the pointer off the rows: hovering one highlights it.
+    await page.mouse.move(0, 0);
+    await page.keyboard.press('ControlOrMeta+K');
+    await expect(page.locator('dialog[data-palette]')).toHaveAttribute('open', '');
+    for (let step = 0; step < 5; step++) await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('option').nth(5)).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('dialog[data-palette]')).not.toHaveAttribute('open');
+    await page.keyboard.press('ControlOrMeta+K');
+    await expect(page.locator('dialog[data-palette]')).toHaveAttribute('open', '');
+    await expect(page.getByRole('option').first()).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('[role="option"][aria-selected="true"]')).toHaveCount(1);
+  });
 });
 
 test('the email address is in nothing the homepage serves, yet the visitor sees it', async ({ page, baseURL }) => {
