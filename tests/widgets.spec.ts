@@ -221,11 +221,29 @@ test.describe('Rubik timer keyboard shortcuts', () => {
   });
 
   test('the clock button itself responds to Space for keyboard users', async ({ page }) => {
-    await page.getByRole('button', { name: /^Timer:/ }).focus();
+    await page.getByRole('button', { name: '0:00.00', exact: true }).focus();
     await page.keyboard.down('Space');
     await page.waitForTimeout(400);
     await page.keyboard.up('Space');
     await expect(page.getByText('Tap or press any key to stop')).toBeVisible();
+  });
+
+  test('the clock is named by the time it shows and a finished solve is announced once', async ({ page }) => {
+    const clock = page.getByRole('button', { name: '0:00.00', exact: true });
+    await expect(clock).toHaveAccessibleDescription(/hold to ready, release to start; tap to stop/);
+    const announcer = page.getByRole('region', { name: "Rubik's cube timer" }).getByRole('status');
+    await page.locator('main h1').click();
+    await page.keyboard.down('Space');
+    await page.waitForTimeout(400);
+    await page.keyboard.up('Space');
+    await expect(page.getByText('Tap or press any key to stop')).toBeVisible();
+    // The running clock ticks, the announcer doesn't.
+    await page.waitForTimeout(300);
+    await expect(announcer).toHaveText('');
+    await page.keyboard.press('a');
+    const solveTime = await page.getByRole('region', { name: "Rubik's cube timer" }).getByRole('listitem').locator('strong').first().textContent();
+    await expect(announcer).toHaveText(`Solve 1: ${solveTime}`);
+    await expect(page.getByRole('button', { name: solveTime!, exact: true })).toBeVisible();
   });
 
   test('holding Space after clicking a penalty starts the next solve without toggling it', async ({ page }) => {

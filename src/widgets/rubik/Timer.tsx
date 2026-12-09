@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useId, useRef, useState, type MouseEvent } from 'react';
 import styles from './timer.module.css';
 import { average, createScramble, effectiveTime, formatTime, mean, type Solve } from './logic';
 import { hasModifier, isShortcutTarget, isTextEntry } from '../shortcuts';
@@ -30,6 +30,9 @@ export default function Timer() {
   const [phase, setPhase] = useState<'idle' | 'holding' | 'ready' | 'inspection' | 'running'>('idle');
   const [display, setDisplay] = useState('0:00.00');
   const [inspectionPenalty, setInspectionPenalty] = useState<Solve['penalty']>('none');
+  /** What the live region last said: a finished solve, never the running clock. */
+  const [announcement, setAnnouncement] = useState('');
+  const hintId = useId();
   const holdTimer = useRef<number | null>(null);
   const startTime = useRef(0);
   const inspectionStart = useRef(0);
@@ -82,8 +85,9 @@ export default function Timer() {
 
   function stopSolve() {
     const timeMs = Date.now() - startTime.current;
-    setSolves((current) => [{ id: `${Date.now()}-${Math.random()}`, timeMs, penalty: inspectionPenalty, createdAt: Date.now() }, ...current]);
-    setDisplay(formatTime(timeMs + (inspectionPenalty === 'plus2' ? 2000 : 0)));
+    const solve: Solve = { id: `${Date.now()}-${Math.random()}`, timeMs, penalty: inspectionPenalty, createdAt: Date.now() };
+    setSolves((current) => [solve, ...current]);
+    setAnnouncement(`Solve ${solves.length + 1}: ${formatTime(effectiveTime(solve))}`);
     setScramble(createScramble());
     setPhase('idle');
   }
@@ -143,9 +147,11 @@ export default function Timer() {
 
   return <section className={styles.timer} aria-label="Rubik's cube timer">
     <div className={styles.scramble} aria-label="Scramble">{scramble}</div>
-    <button className={`${styles.clock} ${phase === 'ready' ? styles.ready : ''}`} data-shortcut-surface onPointerDown={(event) => { event.preventDefault(); areaStart(); }} onPointerUp={areaEnd} onPointerCancel={cancelHold} onContextMenu={(event) => event.preventDefault()} aria-label="Timer: hold to ready, release to start; tap to stop">
+    <button className={`${styles.clock} ${phase === 'ready' ? styles.ready : ''}`} data-shortcut-surface onPointerDown={(event) => { event.preventDefault(); areaStart(); }} onPointerUp={areaEnd} onPointerCancel={cancelHold} onContextMenu={(event) => event.preventDefault()} aria-describedby={hintId}>
       <span>{phase === 'holding' ? 'HOLD' : phase === 'ready' ? 'READY' : shown}</span>
     </button>
+    <span id={hintId} className="sr-only">Timer: hold to ready, release to start; tap to stop</span>
+    <p className="sr-only" role="status">{announcement}</p>
     <div className={styles.toolbar}>
       <label><input type="checkbox" checked={settings.inspection} onClick={dropPointerFocus} onChange={(event) => setSettings({ inspection: event.target.checked })} /> 15 s inspection</label>
       <span>{phase === 'inspection' ? `Inspection · ${inspectionPenalty === 'dnf' ? 'DNF' : inspectionPenalty === 'plus2' ? '+2' : 'ready'}` : phase === 'running' ? 'Tap or press any key to stop' : 'Hold Space or tap to start'}</span>
