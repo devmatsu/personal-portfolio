@@ -39,8 +39,9 @@ const dateLabel = new Intl.DateTimeFormat('en-US', {
   .tags { display: flex; flex-wrap: wrap; gap: 8px; }
   .cover { display: block; max-width: 100%; width: 100%; height: auto; margin: 32px 0; border-radius: 16px; }
   .prose { margin-top: 40px; color: var(--text); overflow-wrap: anywhere; }
-  .prose :global(h1), .prose :global(h2), .prose :global(h3), .prose :global(h4) { margin: 1.8em 0 .65em; line-height: 1.25; letter-spacing: -.025em; }
-  .prose :global(h1) { font-size: 2em; }
+  /* No h1 here: prepareArticleHtml demotes the body's headings when it has one, so h5 and h6 can appear. */
+  .prose :global(h2), .prose :global(h3), .prose :global(h4), .prose :global(h5), .prose :global(h6) { margin: 1.8em 0 .65em; line-height: 1.25; letter-spacing: -.025em; }
+  .prose :global(h5), .prose :global(h6) { font-size: 1em; }
   .prose :global(h2) { font-size: 1.65em; }
   .prose :global(h3) { font-size: 1.3em; }
   .prose :global(p), .prose :global(ul), .prose :global(ol) { margin: 1.15em 0; }
