@@ -12,7 +12,8 @@ Copy `0000-template.md` to `NNNN-short-title.md` with the next number. Records a
 | [0002](0002-devto-at-build-time.md)             | Writing comes from dev.to at build time        | Accepted |
 | [0003](0003-hidden-from-search.md)              | Hidden from search engines, no sitemap         | Accepted |
 | [0004](0004-widget-state-in-localstorage.md)    | Widget state in localStorage, storage optional | Accepted |
-| [0005](0005-email-out-of-html.md)               | Email address kept out of the HTML             | Accepted |
+| [0005](0005-email-out-of-html.md)               | Email address kept out of the HTML             | Superseded by [0009](0009-email-encoded-in-scripts.md) |
 | [0006](0006-csp-and-response-headers.md)        | Hash-based CSP, response headers from the repo | Accepted |
 | [0007](0007-semver-with-release-please.md)      | Semver from commit messages via release-please | Accepted |
 | [0008](0008-approve-ci-on-release-prs.md)       | CI on release PRs after a maintainer approves  | Accepted |
+| [0009](0009-email-encoded-in-scripts.md)        | Email address encoded in the shipped scripts   | Accepted |
