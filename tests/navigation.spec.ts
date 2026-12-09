@@ -412,6 +412,44 @@ test.describe('command palette', () => {
     await expect(page.getByRole('option').first()).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('[role="option"][aria-selected="true"]')).toHaveCount(1);
   });
+
+  test('the list holds only grouped options, and the result count and empty state are announced', async ({ page }) => {
+    await page.goto('/widgets');
+    await openPalette(page);
+    const listbox = page.getByRole('listbox', { name: 'Commands' });
+
+    await page.keyboard.type('coin');
+    await expect(page.getByRole('option', { name: 'Coin flip' })).toBeVisible();
+    const structure = await page.evaluate(() => ({
+      childRoles: [...document.querySelector('[role="listbox"]')!.children].map((child) => child.getAttribute('role')),
+      strayOptions: [...document.querySelectorAll('[role="option"]')].filter((option) => !option.closest('[role="listbox"]')).length,
+    }));
+    expect(structure.childRoles.length).toBeGreaterThan(0);
+    for (const role of structure.childRoles) expect(['group', 'option']).toContain(role);
+    expect(structure.strayOptions).toBe(0);
+    await expect(listbox.getByRole('group', { name: 'Widgets' })).toBeVisible();
+    await expect(page.locator('[aria-live]').filter({ hasText: /\b1 result\b/ })).toHaveCount(1);
+
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type('zzz');
+    await expect(page.getByText('No results found.', { exact: true }).first()).toBeVisible();
+    await expect(listbox.getByText('No results')).toHaveCount(0);
+    await expect(page.locator('[aria-live]').filter({ hasText: 'No results' })).toHaveCount(1);
+  });
+
+  test('arrow keys and Enter move across groups', async ({ page }) => {
+    await page.goto('/widgets');
+    await openPalette(page);
+    // Sections has four rows, so the fifth row is the first of Pages.
+    for (let step = 0; step < 4; step++) await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('group', { name: 'Pages' }).getByRole('option', { name: 'Home' })).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('ArrowUp');
+    await expect(page.getByRole('group', { name: 'Sections' }).getByRole('option', { name: 'Contact' })).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/writing\/?$/);
+  });
 });
 
 test('the email address is in nothing the homepage serves, yet the visitor sees it', async ({ page, baseURL }) => {
