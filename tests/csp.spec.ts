@@ -18,9 +18,11 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('every page renders without CSP violations and carries the policy', async ({ page }) => {
+  // Each post brings its own HTML from dev.to, so every one of them is checked.
   await page.goto('/writing');
-  const firstPost = await page.locator('main a[href^="/writing/"]').first().getAttribute('href');
-  const pages = ['/', '/writing', firstPost!, '/widgets', '/widgets/rubik', '/widgets/wheel', '/widgets/pomodoro', '/widgets/poker', '/widgets/coin', '/no-such-page'];
+  const posts = [...new Set(await page.locator('main a[href^="/writing/"]').evaluateAll((links) => links.map((link) => link.getAttribute('href')!)))];
+  expect(posts.length).toBeGreaterThan(0);
+  const pages = ['/', '/writing', ...posts, '/widgets', '/widgets/rubik', '/widgets/wheel', '/widgets/pomodoro', '/widgets/poker', '/widgets/coin', '/no-such-page'];
   for (const path of pages) {
     await page.goto(path);
     await page.waitForLoadState('load');
