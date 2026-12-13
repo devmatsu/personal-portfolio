@@ -151,7 +151,7 @@ export default function Wheel() {
       </div>
     </div>
     <div className={styles.controls}>
-      <button className="btn btn-primary" type="button" onClick={spin} disabled={spinning || options.length < 2}>Spin</button>
+      <button className="btn btn-primary" type="button" onClick={spin} aria-disabled={spinning || options.length < 2}>Spin</button>
       <label className={styles.removeToggle}><input type="checkbox" checked={removeWinner} onChange={(event) => setRemoveWinner(event.currentTarget.checked)} /> Remove winner after spin</label>
       <form className={styles.addForm} onSubmit={(event) => { event.preventDefault(); if (!spinning) addOptions(draft); }}>
         <label htmlFor="wheel-option" className={styles.inputLabel}>Add an option (paste multiple lines to add several)</label>
