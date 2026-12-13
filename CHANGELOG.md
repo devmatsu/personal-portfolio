@@ -1,5 +1,35 @@
 # Changelog
 
+## [3.2.1](https://github.com/devmatsu/personal-portfolio/compare/v3.2.0...v3.2.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* command palette, mobile header and contact accessibility and behaviour fixes ([26816a6](https://github.com/devmatsu/personal-portfolio/commit/26816a6f1a1fa5546eb24f688dfe7a57d451ad16))
+* **contact:** keep the email address out of the shipped JavaScript ([a3c30a5](https://github.com/devmatsu/personal-portfolio/commit/a3c30a5ad3ed0ca489fce22813d77027bed27955))
+* **home:** count the Overview years on the day the page is read ([c7785f1](https://github.com/devmatsu/personal-portfolio/commit/c7785f171aec4477db4780dc93d92b057fa6b15a))
+* leave the canonical URL and og:url off the 404 page ([d21589c](https://github.com/devmatsu/personal-portfolio/commit/d21589c181c4ba2e348606dde0f6e8d6b608f83c))
+* **nav:** close the mobile menu when search opens ([a076ace](https://github.com/devmatsu/personal-portfolio/commit/a076acecb45c91b40f68428eae1d043e5dbfc0a9))
+* **nav:** Tab through the header in the order it is shown ([ad84e9b](https://github.com/devmatsu/personal-portfolio/commit/ad84e9bb2f00b05fdb2e2d2620685abf5d642112))
+* **palette:** group results under labelled groups and announce the count ([1b2d42e](https://github.com/devmatsu/personal-portfolio/commit/1b2d42e5adc7409ae4ac738faf7504535f0d096b))
+* **palette:** highlight the first row each time search opens ([ea7eb5f](https://github.com/devmatsu/personal-portfolio/commit/ea7eb5f5a68551eaf8f362a8c8e1ca739106017c))
+* **palette:** leave other dialogs and text fields their keys ([4c92a56](https://github.com/devmatsu/personal-portfolio/commit/4c92a567f198d5d3df1d36c84944096434bf349f))
+* **palette:** return focus to a visible header control when search closes ([26be350](https://github.com/devmatsu/personal-portfolio/commit/26be350f654ad1cdadd1ad109846e6b848f93bde))
+* **poker:** made hand wraps instead of being cut off on 320px screens ([6a7049a](https://github.com/devmatsu/personal-portfolio/commit/6a7049a77a8464d2744ea4ef0d95095e7c166bef))
+* **poker:** screen readers hear each player's equity once it is calculated ([a559296](https://github.com/devmatsu/personal-portfolio/commit/a5592960dddf95171bab63c641cd43f72ceed9bc))
+* **poker:** status never reads out dashes right after the table changes ([9fd9794](https://github.com/devmatsu/personal-portfolio/commit/9fd9794e635d7e3b36e0097edb1a7ce17a42a32d))
+* **pomodoro:** progress ring stays with the running countdown when a duration changes ([b0ed2b9](https://github.com/devmatsu/personal-portfolio/commit/b0ed2b9cfb7083d5dbac24e1451d9bef37573b31))
+* **pomodoro:** session dots are announced as one image with their count ([cd02f83](https://github.com/devmatsu/personal-portfolio/commit/cd02f834b2b9304cb3a25ff793e1e03aab4d3cc3))
+* **rubik:** clock shows 0:00.00 after deleting the last solve ([99ec0ad](https://github.com/devmatsu/personal-portfolio/commit/99ec0ad71be1e43315712eaa01a71a26d76f3319))
+* **rubik:** screen readers hear the clock's time and each finished solve ([2f225c7](https://github.com/devmatsu/personal-portfolio/commit/2f225c709d0bfe97ab07f1ce6c642ccf20b3054e))
+* **widgets:** announce results, survive corrupt saved state and keep keyboard focus ([c28ce22](https://github.com/devmatsu/personal-portfolio/commit/c28ce22d769b0c5a137bd7e4e2a318f061ebd28b))
+* **widgets:** corrupt saved Pomodoro settings and Rubik solves fall back to sane values ([2882ea0](https://github.com/devmatsu/personal-portfolio/commit/2882ea05ec34692acd34db303399f4b9b7f90f53))
+* **widgets:** Flip and Spin keep keyboard focus while the coin or wheel is moving ([cbaaf6f](https://github.com/devmatsu/personal-portfolio/commit/cbaaf6f5b4b0310c2497aa845f8334fd22b2780b))
+* **widgets:** saved negative Pomodoro times or counts and Rubik solve times fall back to sane values ([0666a61](https://github.com/devmatsu/personal-portfolio/commit/0666a618d473146242b69d078835c4231a06a3bd))
+* **writing:** announce that the dev.to link on a post opens in a new tab ([692835f](https://github.com/devmatsu/personal-portfolio/commit/692835fb47635f202b0c8268300e2a91a021c979))
+* **writing:** give post pages one h1, drop empty heading links and make code blocks focusable ([3690242](https://github.com/devmatsu/personal-portfolio/commit/3690242078ed902b4ad7172c25cedb4ed60827f6))
+* **writing:** give post pages one h1, drop empty heading links and make code blocks focusable ([ee37f75](https://github.com/devmatsu/personal-portfolio/commit/ee37f7588bd729c7566294efcc7db3af6474a9a2))
+
 ## [3.2.0](https://github.com/devmatsu/personal-portfolio/compare/v3.1.2...v3.2.0) (2026-12-08)
 
 
