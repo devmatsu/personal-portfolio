@@ -1,6 +1,6 @@
 # 0005. Keep the email address out of the HTML
 
-- Status: Accepted
+- Status: Superseded by [0009](0009-email-encoded-in-scripts.md)
 - Date: 2026-10-15
 
 ## Context
