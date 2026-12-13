@@ -236,6 +236,22 @@ test.describe('mobile menu', () => {
     await expect(page.getByRole('button', { name: 'Menu' })).toHaveAttribute('aria-expanded', 'false');
   });
 
+  test('closes when search opens over it', async ({ page }) => {
+    await page.goto('/widgets');
+    const menu = page.getByRole('button', { name: 'Menu' });
+    await menu.click();
+    await page.getByRole('button', { name: 'Search', exact: true }).click();
+    await expect(page.locator('dialog[data-palette]')).toHaveAttribute('open', '');
+    await expect(menu).toHaveAttribute('aria-expanded', 'false');
+
+    await page.keyboard.press('Escape');
+    await menu.click();
+    await expect(menu).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('ControlOrMeta+K');
+    await expect(page.locator('dialog[data-palette]')).toHaveAttribute('open', '');
+    await expect(menu).toHaveAttribute('aria-expanded', 'false');
+  });
+
   test('starts collapsed even when the scripts are slow, so the page never jumps up after first paint', async ({ page }) => {
     let release!: () => void;
     const scriptsHeld = new Promise<void>((resolve) => { release = resolve; });
@@ -266,6 +282,27 @@ test.describe('mobile navigation without JavaScript', () => {
     await expect(page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Writing' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Menu' })).toBeHidden();
   });
+});
+
+test('Tab moves through the header in the order it is shown', async ({ page }) => {
+  const tabFromLogo = async (count: number) => {
+    await page.getByRole('link', { name: 'Matsu home' }).focus();
+    const reached: string[] = [];
+    for (let step = 0; step < count; step++) {
+      await page.keyboard.press('Tab');
+      reached.push(await page.evaluate(() => document.activeElement?.textContent?.trim() ?? ''));
+    }
+    return reached;
+  };
+
+  // Narrow: the bar shows the logo, Search, then Menu.
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/widgets');
+  expect((await tabFromLogo(2)).map((label) => label.replace(/\s*(⌘K|Ctrl K)$/, ''))).toEqual(['Search', 'Menu']);
+
+  // Wide: the logo, the links, then Search.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  expect((await tabFromLogo(7)).map((label) => label.replace(/\s*(⌘K|Ctrl K)$/, ''))).toEqual(['Overview', 'Experience', 'Workflow', 'Contact', 'Writing', 'Widgets', 'Search']);
 });
 
 test('opening the mobile menu does not move the page or change the highlighted section', async ({ page }) => {
@@ -395,4 +432,149 @@ test.describe('command palette', () => {
     await expect(page).toHaveURL(/\/$/);
     await expect.poll(() => page.evaluate(() => Math.round(document.getElementById('experience')!.getBoundingClientRect().top))).toBeLessThan(110);
   });
+
+  test('reopening highlights the first row again', async ({ page }) => {
+    await page.goto('/widgets');
+    await page.locator('main h1').click();
+    // Keep the pointer off the rows: hovering one highlights it.
+    await page.mouse.move(0, 0);
+    await page.keyboard.press('ControlOrMeta+K');
+    await expect(page.locator('dialog[data-palette]')).toHaveAttribute('open', '');
+    for (let step = 0; step < 5; step++) await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('option').nth(5)).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('dialog[data-palette]')).not.toHaveAttribute('open');
+    await page.keyboard.press('ControlOrMeta+K');
+    await expect(page.locator('dialog[data-palette]')).toHaveAttribute('open', '');
+    await expect(page.getByRole('option').first()).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('[role="option"][aria-selected="true"]')).toHaveCount(1);
+  });
+
+  test('the list holds only grouped options, and the result count and empty state are announced', async ({ page }) => {
+    await page.goto('/widgets');
+    await openPalette(page);
+    const listbox = page.getByRole('listbox', { name: 'Commands' });
+
+    await page.keyboard.type('coin');
+    await expect(page.getByRole('option', { name: 'Coin flip' })).toBeVisible();
+    const structure = await page.evaluate(() => ({
+      childRoles: [...document.querySelector('[role="listbox"]')!.children].map((child) => child.getAttribute('role')),
+      strayOptions: [...document.querySelectorAll('[role="option"]')].filter((option) => !option.closest('[role="listbox"]')).length,
+    }));
+    expect(structure.childRoles.length).toBeGreaterThan(0);
+    for (const role of structure.childRoles) expect(['group', 'option']).toContain(role);
+    expect(structure.strayOptions).toBe(0);
+    await expect(listbox.getByRole('group', { name: 'Widgets' })).toBeVisible();
+    await expect(page.locator('[aria-live]').filter({ hasText: /\b1 result\b/ })).toHaveCount(1);
+
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type('zzz');
+    await expect(page.getByText('No results found.', { exact: true }).first()).toBeVisible();
+    await expect(listbox.getByText('No results')).toHaveCount(0);
+    await expect(page.locator('[aria-live]').filter({ hasText: 'No results' })).toHaveCount(1);
+  });
+
+  test('arrow keys and Enter move across groups', async ({ page }) => {
+    await page.goto('/widgets');
+    await openPalette(page);
+    // Sections has four rows, so the fifth row is the first of Pages.
+    for (let step = 0; step < 4; step++) await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('group', { name: 'Pages' }).getByRole('option', { name: 'Home' })).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('ArrowUp');
+    await expect(page.getByRole('group', { name: 'Sections' }).getByRole('option', { name: 'Contact' })).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/writing\/?$/);
+  });
+
+  test('the shortcuts leave other dialogs and text fields alone', async ({ page }) => {
+    const palette = page.locator('dialog[data-palette]');
+    await page.goto('/widgets/poker');
+    await page.getByRole('button', { name: 'River: empty' }).click();
+    await expect(page.getByRole('dialog', { name: 'Pick the river' })).toBeVisible();
+    await page.keyboard.press('/');
+    await page.keyboard.press('ControlOrMeta+K');
+    await expect(palette).not.toHaveAttribute('open');
+
+    // A dropdown is a text entry too: "/" may be what the visitor is typing to pick an option.
+    await page.locator('main h1').evaluate((heading) => {
+      const select = document.createElement('select');
+      select.append(new Option('a'), new Option('/'));
+      heading.after(select);
+    });
+    await page.locator('main select').focus();
+    await page.keyboard.press('/');
+    await expect(palette).not.toHaveAttribute('open');
+
+    await page.getByRole('button', { name: 'Close the deck' }).click();
+    await page.locator('main h1').click();
+    await page.keyboard.press('/');
+    await expect(palette).toHaveAttribute('open', '');
+    // Inside the palette's own field the shortcut keeps it open instead of typing or reaching the browser.
+    await page.keyboard.press('ControlOrMeta+K');
+    await expect(palette).toHaveAttribute('open', '');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('ControlOrMeta+K');
+    await expect(palette).toHaveAttribute('open', '');
+
+    // Ctrl/Cmd+K is not something anyone types, so it opens search even from a text field.
+    await page.goto('/widgets/wheel');
+    await page.locator('#wheel-option').focus();
+    await page.keyboard.press('ControlOrMeta+K');
+    await expect(palette).toHaveAttribute('open', '');
+  });
+
+  test('closing search from inside the mobile menu returns focus to the Menu button', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/widgets');
+    const menu = page.getByRole('button', { name: 'Menu' });
+    await menu.click();
+    await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Writing' }).focus();
+    await page.keyboard.press('/');
+    await expect(page.locator('dialog[data-palette]')).toHaveAttribute('open', '');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('dialog[data-palette]')).not.toHaveAttribute('open');
+    // Search folded the menu away, so the link can't take focus back; the Menu button that reopens it does.
+    await expect(menu).toBeFocused();
+  });
+});
+
+test('the Overview years count is worked out on the day the page is read', async ({ page }) => {
+  const years = page.locator('#overview .years .number');
+  await page.goto('/');
+  const today = Number((await years.textContent())!.replace(/\D/g, ''));
+  await page.clock.setFixedTime(new Date(Date.now() + 10 * 365.25 * 24 * 60 * 60 * 1000));
+  await page.reload();
+  await expect(years).toHaveText(`${today + 10}+`);
+});
+
+test('the 404 page names no canonical URL; other pages still do', async ({ page }) => {
+  await page.goto('/no-such-page');
+  await expect(page.getByRole('heading', { name: 'Nothing here' })).toBeVisible();
+  await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
+  await expect(page.locator('meta[property="og:url"]')).toHaveCount(0);
+
+  await page.goto('/');
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://devmatsu.com/');
+  await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', 'https://devmatsu.com/');
+});
+
+test('the email address is in nothing the homepage serves, yet the visitor sees it', async ({ page, baseURL }) => {
+  const user = ['rodrigo', 'matagawa'].join('.');
+  const address = `${user}@${['gmail', 'com'].join('.')}`;
+  const bodies: Promise<{ url: string; body: string }>[] = [];
+  page.on('response', (response) => {
+    const type = response.headers()['content-type'] ?? '';
+    if (new URL(response.url()).origin !== new URL(baseURL!).origin || !/html|javascript|css/.test(type)) return;
+    bodies.push(response.text().then((body) => ({ url: response.url(), body })));
+  });
+  await page.goto('/');
+  await page.waitForLoadState('networkidle');
+  const served = await Promise.all(bodies);
+  expect(served.some(({ url }) => url.endsWith('.js'))).toBe(true);
+  for (const { url, body } of served) {
+    for (const needle of [address, `${user}@`, [...address].reverse().join('')]) expect(body.includes(needle), `${url} contains ${needle}`).toBe(false);
+  }
+  await expect(page.locator('#contact')).toContainText(address);
 });
